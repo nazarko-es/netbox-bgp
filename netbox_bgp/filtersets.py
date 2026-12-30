@@ -127,12 +127,12 @@ class CommunityListFilterSet(NetBoxModelFilterSet):
         model = CommunityList
         fields = ('id', 'name', 'description', 'scope_id')
 
-        def filter_scope(self, queryset, name, value):
-            model_name = name.replace('_', '')
-            return queryset.filter(
-                scope_type=ContentType.objects.get(model=model_name),
-                scope_id=value
-            )
+    def filter_scope(self, queryset, name, value):
+        model_name = name.replace('_', '')
+        return queryset.filter(
+            scope_type=ContentType.objects.get(model=model_name),
+            scope_id=value
+        )
 
     def search(self, queryset, name, value):
         """Perform the filtered search."""
