@@ -5,6 +5,7 @@ from django.db.models import Q
 from netaddr.core import AddrFormatError
 from netbox.filtersets import NetBoxModelFilterSet
 from tenancy.filtersets import TenancyFilterSet
+from utilities.filtersets import register_filterset
 
 from .choices import RedistributeSourceChoices
 from .models import (
@@ -12,12 +13,14 @@ from .models import (
     BGPPeerGroup, PrefixList, PrefixListRule, CommunityList,
     CommunityListRule, ASPathList, ASPathListRule, Redistributing
 )
+from ipam.models import IPAddress, Prefix, ASN, VRF
 
-from ipam.models import IPAddress, ASN, VRF
 from dcim.models import Device, Site
 from virtualization.models import VirtualMachine
 from utilities.filters import ContentTypeFilter
 
+
+@register_filterset
 class ASPathListFilterSet(NetBoxModelFilterSet):
     scope_type = ContentTypeFilter()
     region = django_filters.NumberFilter(
@@ -63,7 +66,7 @@ class ASPathListFilterSet(NetBoxModelFilterSet):
         )
         return queryset.filter(qs_filter)
 
-
+@register_filterset
 class ASPathListRuleFilterSet(NetBoxModelFilterSet):
 
     class Meta:
@@ -80,8 +83,8 @@ class ASPathListRuleFilterSet(NetBoxModelFilterSet):
                 | Q(aspath_list_id__icontains=value)
         )
         return queryset.filter(qs_filter)
-        
 
+@register_filterset
 class CommunityFilterSet(NetBoxModelFilterSet, TenancyFilterSet):
 
     class Meta:
@@ -98,7 +101,7 @@ class CommunityFilterSet(NetBoxModelFilterSet, TenancyFilterSet):
         )
         return queryset.filter(qs_filter)
 
-
+@register_filterset
 class CommunityListFilterSet(NetBoxModelFilterSet):
     scope_type = ContentTypeFilter()
     region = django_filters.NumberFilter(
@@ -144,19 +147,12 @@ class CommunityListFilterSet(NetBoxModelFilterSet):
         )
         return queryset.filter(qs_filter)
 
-    def filter_scope(self, queryset, name, value):
-        model_name = name.replace('_', '')
-        return queryset.filter(
-            scope_type=ContentType.objects.get(model=model_name),
-            scope_id=value
-        )
-
-
+@register_filterset
 class CommunityListRuleFilterSet(NetBoxModelFilterSet):
 
     class Meta:
         model = CommunityListRule
-        fields = ('id', 'action', 'community_list', 'community_list_id')
+        fields = ('id', 'action', 'community_list', 'community_list_id', 'community_custom',)
 
     def search(self, queryset, name, value):
         """Perform the filtered search."""
@@ -166,10 +162,11 @@ class CommunityListRuleFilterSet(NetBoxModelFilterSet):
                 Q(action__icontains=value)
                 | Q(community_list__icontains=value)
                 | Q(community_list_id__icontains=value)
+                | Q(community_custom__icontains=value)
         )
         return queryset.filter(qs_filter)
 
-
+@register_filterset
 class BGPSessionFilterSet(NetBoxModelFilterSet, TenancyFilterSet):
 
     remote_as = django_filters.ModelMultipleChoiceFilter(
@@ -229,6 +226,18 @@ class BGPSessionFilterSet(NetBoxModelFilterSet, TenancyFilterSet):
         to_field_name='address',
         label='Remote Address',
     )
+    remote_prefix_id = django_filters.ModelMultipleChoiceFilter(
+        field_name='remote_prefix__id',
+        queryset=Prefix.objects.all(),
+        to_field_name='id',
+        label='Remote Prefix (ID)',
+    )
+    remote_prefix = django_filters.ModelMultipleChoiceFilter(
+        field_name='remote_prefix__prefix',
+        queryset=Prefix.objects.all(),
+        to_field_name='prefix',
+        label='Remote Prefix',
+    )
     device_id = django_filters.ModelMultipleChoiceFilter(
         field_name='device__id',
         queryset=Device.objects.all(),
@@ -263,11 +272,15 @@ class BGPSessionFilterSet(NetBoxModelFilterSet, TenancyFilterSet):
         field_name='site__name',
         queryset=Site.objects.all(),
         to_field_name='name',
-        label='Site (name)',
-    )    
+        label='DSite (name)',
+    )
     by_remote_address = django_filters.CharFilter(
         method='search_by_remote_ip',
         label='Remote Address',
+    )
+    by_remote_prefix = django_filters.CharFilter(
+        method='search_by_remote_prefix',
+        label='Remote Prefix',
     )
     by_local_address = django_filters.CharFilter(
         method='search_by_local_ip',
@@ -276,7 +289,15 @@ class BGPSessionFilterSet(NetBoxModelFilterSet, TenancyFilterSet):
 
     class Meta:
         model = BGPSession
-        fields = ('id', 'name', 'description', 'status', 'tenant')
+        fields = (
+            'id',
+            'name',
+            'description',
+            'status',
+            'tenant',
+            'remote_as_macro',
+            'max_prefixes'
+        )
 
     def search(self, queryset, name, value):
         """Perform the filtered search."""
@@ -308,7 +329,17 @@ class BGPSessionFilterSet(NetBoxModelFilterSet, TenancyFilterSet):
         except (AddrFormatError, ValueError):
             return queryset.none()
 
+    def search_by_remote_prefix(self, queryset, name, value):
+        if not value.strip():
+            return queryset
+        try:
+            query = str(netaddr.IPNetwork(value).cidr)
+            return queryset.filter(remote_prefix__prefix=query)
+        except (AddrFormatError, ValueError):
+            return queryset.none()
 
+
+@register_filterset
 class RoutingPolicyFilterSet(NetBoxModelFilterSet):
     scope_type = ContentTypeFilter()
     region = django_filters.NumberFilter(
@@ -354,7 +385,7 @@ class RoutingPolicyFilterSet(NetBoxModelFilterSet):
         )
         return queryset.filter(qs_filter)
 
-
+@register_filterset
 class RoutingPolicyRuleFilterSet(NetBoxModelFilterSet):
 
     class Meta:
@@ -374,7 +405,7 @@ class RoutingPolicyRuleFilterSet(NetBoxModelFilterSet):
         )
         return queryset.filter(qs_filter)
 
-
+@register_filterset
 class BGPPeerGroupFilterSet(NetBoxModelFilterSet):
     scope_type = ContentTypeFilter()
     region = django_filters.NumberFilter(
@@ -401,7 +432,12 @@ class BGPPeerGroupFilterSet(NetBoxModelFilterSet):
 
     class Meta:
         model = BGPPeerGroup
-        fields = ('id', 'name', 'description', 'scope_id')
+        fields = (
+            'id', 'name', 'description',
+            'local_as', 'remote_as',
+            'prefix_list_in', 'prefix_list_out',
+            'scope_id',
+        )
 
     def filter_scope(self, queryset, name, value):
         model_name = name.replace('_', '')
@@ -420,7 +456,7 @@ class BGPPeerGroupFilterSet(NetBoxModelFilterSet):
         )
         return queryset.filter(qs_filter)
 
-
+@register_filterset
 class PrefixListFilterSet(NetBoxModelFilterSet):
     scope_type = ContentTypeFilter()
     region = django_filters.NumberFilter(
@@ -466,12 +502,13 @@ class PrefixListFilterSet(NetBoxModelFilterSet):
         )
         return queryset.filter(qs_filter)
 
+@register_filterset
 class PrefixListRuleFilterSet(NetBoxModelFilterSet):
 
     class Meta:
         model = PrefixListRule
         #fields = ['index', 'action', 'prefix_custom', 'ge', 'le', 'prefix_list', 'prefix_list_id']
-        fields = ('id', 'index', 'action', 'ge', 'le', 'prefix_list', 'prefix_list_id')
+        fields = ('id', 'index', 'action', 'ge', 'le', 'prefix_list', 'prefix_list_id',)
 
     def search(self, queryset, name, value):
         """Perform the filtered search."""
@@ -488,7 +525,7 @@ class PrefixListRuleFilterSet(NetBoxModelFilterSet):
         )
         return queryset.filter(qs_filter)
 
-
+@register_filterset
 class RedistributingFilterSet(NetBoxModelFilterSet, TenancyFilterSet):
     scope_type = ContentTypeFilter()
     region = django_filters.NumberFilter(

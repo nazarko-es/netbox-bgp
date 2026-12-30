@@ -3,7 +3,7 @@ from django.conf import settings
 from django.contrib.contenttypes.models import ContentType
 from django.db.models import Q, QuerySet
 from django.http import HttpRequest
-from ipam.models import ASN, IPAddress
+from ipam.models import ASN, IPAddress, Prefix
 from netbox.plugins import PluginTemplateExtension
 from netbox.views import generic
 from tenancy.models import Tenant
@@ -38,7 +38,7 @@ if config.get("device_ext_page", "") == "tab":
 
         def get_children(self, request, parent):
             """Get BGP sessions for this device."""
-            return BGPSession.objects.filter(device=parent)
+            return BGPSession.objects.filter(device=parent).restrict(request.user, 'view')
 
 
 @register_model_view(IPAddress, name="bgp-sessions", path="bgp-sessions")
@@ -69,7 +69,31 @@ class IPAddressBGPSessionsView(generic.ObjectChildrenView):
         self, request: HttpRequest, parent: IPAddress
     ) -> QuerySet[BGPSession]:
         """Get BGP sessions where the IP address is either the local or remote address."""
-        return IPAddressBGPSessionsView._get_ip_bgp_sessions(parent)
+        return IPAddressBGPSessionsView._get_ip_bgp_sessions(parent).restrict(request.user, 'view')
+
+
+@register_model_view(Prefix, name="bgp-sessions", path="bgp-sessions")
+class PrefixBGPSessionsView(generic.ObjectChildrenView):
+    """View to display BGP sessions associated with a prefix."""
+
+    queryset = Prefix.objects.all()
+    child_model = BGPSession
+    filterset = BGPSessionFilterSet
+    table = BGPSessionTable
+    template_name = "generic/object_children.html"
+    hide_if_empty = False
+
+    tab = ViewTab(
+        label="BGP Sessions",
+        badge=lambda obj: BGPSession.objects.filter(remote_prefix=obj).count(),
+        permission="netbox_bgp.view_bgpsession",
+    )
+
+    def get_children(
+        self, request: HttpRequest, parent: Prefix
+    ) -> QuerySet[BGPSession]:
+        """Get BGP sessions where the prefix is the remote (dynamic) peer."""
+        return BGPSession.objects.filter(remote_prefix=parent).restrict(request.user, 'view')
 
 
 @register_model_view(Site, name="bgp-sessions", path="bgp-sessions")
@@ -91,7 +115,7 @@ class SiteBGPSessionsView(generic.ObjectChildrenView):
 
     def get_children(self, request: HttpRequest, parent: Site) -> QuerySet[BGPSession]:
         """Get BGP sessions for the site."""
-        return BGPSession.objects.filter(site=parent)
+        return BGPSession.objects.filter(site=parent).restrict(request.user, 'view')
 
 
 @register_model_view(Tenant, name="bgp-sessions", path="bgp-sessions")
@@ -115,7 +139,7 @@ class TenantBGPSessionsView(generic.ObjectChildrenView):
         self, request: HttpRequest, parent: Tenant
     ) -> QuerySet[BGPSession]:
         """Get BGP sessions for the tenant."""
-        return BGPSession.objects.filter(tenant=parent)
+        return BGPSession.objects.filter(tenant=parent).restrict(request.user, 'view')
 
 
 @register_model_view(VirtualMachine, name="bgp-sessions", path="bgp-sessions")
@@ -139,7 +163,7 @@ class VirtualMachineBGPSessionsView(generic.ObjectChildrenView):
         self, request: HttpRequest, parent: VirtualMachine
     ) -> QuerySet[BGPSession]:
         """Get BGP sessions for the virtual machine."""
-        return BGPSession.objects.filter(virtualmachine=parent)
+        return BGPSession.objects.filter(virtualmachine=parent).restrict(request.user, 'view')
 
 
 @register_model_view(ASN, name="bgp-sessions", path="bgp-sessions")
@@ -166,7 +190,7 @@ class ASNBGPSessionsView(generic.ObjectChildrenView):
 
     def get_children(self, request: HttpRequest, parent: ASN) -> QuerySet[BGPSession]:
         """Get BGP sessions where the ASN is either the local or remote AS."""
-        return ASNBGPSessionsView._get_asn_bgp_sessions(parent)
+        return ASNBGPSessionsView._get_asn_bgp_sessions(parent).restrict(request.user, 'view')
 
 
 @register_model_view(Interface, name="bgp-sessions", path="bgp-sessions")
@@ -203,39 +227,9 @@ class InterfaceBGPSessionsView(generic.ObjectChildrenView):
         self, request: HttpRequest, parent: Interface
     ) -> QuerySet[BGPSession]:
         """Get BGP sessions for the interface."""
-        return InterfaceBGPSessionsView._get_interface_bgp_sessions(parent)
-
-
-# Register only when device_ext_page is set to 'tab';
-class DeviceBGPSessionsView(generic.ObjectChildrenView):
-    """View to display BGP sessions associated with a device."""
-
-    queryset = Device.objects.all()
-    child_model = BGPSession
-    filterset = BGPSessionFilterSet
-    table = BGPSessionTable
-    template_name = "generic/object_children.html"
-    hide_if_empty = False
-
-    tab = ViewTab(
-        label="BGP Sessions",
-        badge=lambda obj: BGPSession.objects.filter(device=obj).count(),
-        permission="netbox_bgp.view_bgpsession",
-    )
-
-    def get_children(
-        self, request: HttpRequest, parent: Device
-    ) -> QuerySet[BGPSession]:
-        """Get BGP sessions for the device."""
-        return BGPSession.objects.filter(device=parent)
-
-
-# Register the BGP sessions tab view only if device_ext_page is set to 'tab';
-# otherwise, use the PluginTemplateExtension for inline display (left, right, full_width).
-if settings.PLUGINS_CONFIG.get("netbox_bgp", {}).get("device_ext_page") == "tab":
-    DeviceBGPSessionsView = register_model_view(
-        Device, name="bgp-sessions", path="bgp-sessions"
-    )(DeviceBGPSessionsView)
+        return InterfaceBGPSessionsView._get_interface_bgp_sessions(parent).restrict(
+            request.user, 'view'
+        )
 
 
 class DeviceRelatedObjects(PluginTemplateExtension):

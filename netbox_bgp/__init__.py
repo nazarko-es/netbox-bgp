@@ -11,11 +11,12 @@ class BGPConfig(PluginConfig):
     author_email = 'mgk.kolek@gmail.com'
     base_url = 'bgp'
     required_settings = []
-    min_version = '4.4.0'
-    max_version = '4.4.99'
+    min_version = '4.7.0'
+    max_version = '4.7.99'
     default_settings = {
         'device_ext_page': 'right',
         'top_level_menu' : False,
+        'remote_address_strict': False,
     }
 
 

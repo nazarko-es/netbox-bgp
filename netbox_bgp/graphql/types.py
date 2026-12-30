@@ -38,7 +38,7 @@ from .filters import (
 class ASPathListType(NetBoxObjectType):
     name: str
     description: str
-    rules: List[
+    aspathlistrules: List[
          Annotated["ASPathListRuleType", strawberry.lazy("netbox_bgp.graphql.types")]
     ]
 
@@ -94,7 +94,8 @@ class BGPSessionType(NetBoxObjectType):
     device: Annotated["DeviceType", strawberry.lazy("dcim.graphql.types")] | None
     virtualmachine: Annotated["VirtualMachineType", strawberry.lazy("virtualization.graphql.types")] | None
     local_address: Annotated["IPAddressType", strawberry.lazy("ipam.graphql.types")]
-    remote_address: Annotated["IPAddressType", strawberry.lazy("ipam.graphql.types")]
+    remote_address: Annotated["IPAddressType", strawberry.lazy("ipam.graphql.types")] | None
+    remote_prefix: Annotated["PrefixType", strawberry.lazy("ipam.graphql.types")] | None
     local_as: Annotated["ASNType", strawberry.lazy("ipam.graphql.types")]
     remote_as: Annotated["ASNType", strawberry.lazy("ipam.graphql.types")]
     status: str
@@ -117,12 +118,16 @@ class BGPSessionType(NetBoxObjectType):
 class BGPPeerGroupType(NetBoxObjectType):
     name: str
     description: str
+    local_as: Annotated["ASNType", strawberry.lazy("ipam.graphql.types")] | None
+    remote_as: Annotated["ASNType", strawberry.lazy("ipam.graphql.types")] | None
     import_policies: List[
         Annotated["RoutingPolicyType", strawberry.lazy("netbox_bgp.graphql.types")]
     ]
     export_policies: List[
         Annotated["RoutingPolicyType", strawberry.lazy("netbox_bgp.graphql.types")]
     ]
+    prefix_list_in: Annotated["PrefixListType", strawberry.lazy("netbox_bgp.graphql.types")] | None
+    prefix_list_out: Annotated["PrefixListType", strawberry.lazy("netbox_bgp.graphql.types")] | None
 
     @strawberry_django.field
     def scope(self) -> Annotated[Union[
@@ -218,8 +223,8 @@ class PrefixListRuleType(NetBoxObjectType):
     action: str
     prefix: Annotated["PrefixType", strawberry.lazy("ipam.graphql.types")] | None
     prefix_custom: str | None
-    ge: BigInt
-    le: BigInt
+    ge: BigInt | None
+    le: BigInt | None
     description: str
 
 
@@ -252,7 +257,10 @@ class CommunityListRuleType(NetBoxObjectType):
         "CommunityListType", strawberry.lazy("netbox_bgp.graphql.types")
     ]
     action: str
-    community: Annotated["CommunityType", strawberry.lazy("netbox_bgp.graphql.types")]
+    community: (
+        Annotated["CommunityType", strawberry.lazy("netbox_bgp.graphql.types")] | None
+    )
+    community_custom: str | None
     description: str
 
 

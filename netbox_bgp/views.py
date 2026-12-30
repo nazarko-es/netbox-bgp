@@ -15,6 +15,7 @@ from .models import (
 )
 
 from . import filtersets, forms, tables
+from netbox.object_actions import AddObject, BulkDelete, BulkExport, BulkImport
 
 
 # Community
@@ -93,9 +94,9 @@ class CommListView(generic.ObjectView):
     template_name = 'netbox_bgp/communitylist.html'
 
     def get_extra_context(self, request, instance):
-        rprules = instance.cmrules.all()
+        rprules = instance.cmrules.all().restrict(request.user, 'view')
         rprules_table = tables.RoutingPolicyRuleTable(rprules)
-        rules = instance.commlistrules.all()
+        rules = instance.commlistrules.all().restrict(request.user, 'view')
         rules_table = tables.CommunityListRuleTable(rules)
         return {
             'rules_table': rules_table,
@@ -121,7 +122,7 @@ class CommunityListRuleListView(generic.ObjectListView):
     filterset = filtersets.CommunityListRuleFilterSet
     # filterset_form = RoutingPolicyRuleFilterForm
     table = tables.CommunityListRuleTable
-    actions = {'add': {'add'}, 'bulk_delete': {'delete'}}
+    actions = (AddObject, BulkDelete)
 
 @register_model_view(CommunityListRule, "add", detail=False)
 @register_model_view(CommunityListRule, "edit")
@@ -207,11 +208,11 @@ class BGPSessionView(generic.ObjectView):
             export_policies_qs = instance.peer_group.export_policies.all()
 
         import_policies_table = tables.RoutingPolicyTable(
-            import_policies_qs,
+            import_policies_qs.restrict(request.user, 'view'),
             orderable=False
         )
         export_policies_table = tables.RoutingPolicyTable(
-            export_policies_qs,
+            export_policies_qs.restrict(request.user, 'view'),
             orderable=False
         )
 
@@ -265,15 +266,16 @@ class RoutingPolicyView(generic.ObjectView):
             | Q(peer_group__in=instance.group_import_policies.all())
             | Q(peer_group__in=instance.group_export_policies.all())
         )
-        sess = sess.distinct()
+        sess = sess.distinct().restrict(request.user, 'view')
         sess_table = tables.BGPSessionTable(sess)
+        rules = instance.rules.all().restrict(request.user, 'view')
+        rules_table = tables.RoutingPolicyRuleTable(rules)
         redistiributing = Redistributing.objects.filter(
             Q(redistribute_policy=instance)
         )
         redistiributing = redistiributing.distinct()
         redistiributing_table = tables.RedistributingTable(redistiributing)
-        rules = instance.rules.all()
-        rules_table = tables.RoutingPolicyRuleTable(rules)
+
         return {
             'rules_table': rules_table,
             'related_session_table': sess_table,
@@ -299,7 +301,7 @@ class RoutingPolicyRuleListView(generic.ObjectListView):
     filterset = filtersets.RoutingPolicyRuleFilterSet
     # filterset_form = RoutingPolicyRuleFilterForm
     table = tables.RoutingPolicyRuleTable
-    actions = {'add': {'add'}, 'bulk_import': {'add'}, 'export': {'export'}, 'bulk_delete': {'delete'}}
+    actions = (AddObject, BulkImport, BulkExport, BulkDelete)
 
 @register_model_view(RoutingPolicyRule, "add", detail=False)
 @register_model_view(RoutingPolicyRule, "edit")
@@ -371,16 +373,16 @@ class BGPPeerGroupView(generic.ObjectView):
 
     def get_extra_context(self, request, instance):
         import_policies_table = tables.RoutingPolicyTable(
-            instance.import_policies.all(),
+            instance.import_policies.all().restrict(request.user, 'view'),
             orderable=False
         )
         export_policies_table = tables.RoutingPolicyTable(
-            instance.export_policies.all(),
+            instance.export_policies.all().restrict(request.user, 'view'),
             orderable=False
         )
 
         sess = BGPSession.objects.filter(peer_group=instance)
-        sess = sess.distinct()
+        sess = sess.distinct().restrict(request.user, 'view')
         sess_table = tables.BGPSessionTable(sess)
         return {
             'import_policies_table': import_policies_table,
@@ -439,12 +441,13 @@ class PrefixListView(generic.ObjectView):
     template_name = 'netbox_bgp/prefixlist.html'
 
     def get_extra_context(self, request, instance):
-        rprules = instance.plrules.all()
+        rprules = instance.plrules.all().restrict(request.user, 'view')
         rprules_table = tables.RoutingPolicyRuleTable(rprules)
-        rules = instance.prefrules.all()
+        rules = instance.prefrules.all().restrict(request.user, 'view')
         rules_table = tables.PrefixListRuleTable(rules)
 
         sess = instance.session_prefix_in.all() | instance.session_prefix_out.all()
+        sess = sess.restrict(request.user, 'view')
         sess_table = tables.BGPSessionTable(sess)
         return {
             'rules_table': rules_table,
@@ -470,7 +473,7 @@ class PrefixListRuleListView(generic.ObjectListView):
     queryset = PrefixListRule.objects.all()
     filterset = filtersets.PrefixListRuleFilterSet
     table = tables.PrefixListRuleTable
-    actions = {'add': {'add'}, 'bulk_import': {'add'}, 'export': {'export'}, 'bulk_delete': {'delete'}}
+    actions = (AddObject, BulkImport, BulkExport, BulkDelete)
 
 @register_model_view(PrefixListRule, "add", detail=False)
 @register_model_view(PrefixListRule, "edit")
@@ -511,11 +514,12 @@ class VMBGPSessionView(generic.ObjectChildrenView):
     tab = ViewTab(
         label='BGP Sessions',
         badge=lambda obj:  obj.bgpsession_set.count(),
-        hide_if_empty = True
+        hide_if_empty = True,
+        permission='netbox_bgp.view_bgpsession',
     )
 
     def get_children(self, request, parent):
-        return parent.bgpsession_set.all()
+        return parent.bgpsession_set.all().restrict(request.user, 'view')
 
 # AS Path List
 
@@ -550,9 +554,9 @@ class ASPathListView(generic.ObjectView):
     template_name = 'netbox_bgp/aspathlist.html'
 
     def get_extra_context(self, request, instance):
-        rprules = instance.aspathrules.all()
+        rprules = instance.aspathrules.all().restrict(request.user, 'view')
         rprules_table = tables.RoutingPolicyRuleTable(rprules)
-        rules = instance.aspathlistrules.all()
+        rules = instance.aspathlistrules.all().restrict(request.user, 'view')
         rules_table = tables.ASPathListRuleTable(rules)
         return {
             'rules_table': rules_table,
@@ -569,7 +573,7 @@ class ASPathListBulkImportView(generic.BulkImportView):
     queryset = ASPathList.objects.all()
     model_form = forms.ASPathListImportForm
 
-# AS Path List Rule 
+# AS Path List Rule
 
 @register_model_view(ASPathListRule, "list", path="", detail=False)
 class ASPathListRuleListView(generic.ObjectListView):
@@ -577,7 +581,7 @@ class ASPathListRuleListView(generic.ObjectListView):
     filterset = filtersets.ASPathListRuleFilterSet
     # filterset_form = ASPathListRuleFilterForm
     table = tables.ASPathListRuleTable
-    actions = {'add': {'add'}, 'bulk_import': {'add'}, 'export': {'export'}, 'bulk_delete': {'delete'}}
+    actions = (AddObject, BulkImport, BulkExport, BulkDelete)
 
 
 @register_model_view(ASPathListRule, "add", detail=False)

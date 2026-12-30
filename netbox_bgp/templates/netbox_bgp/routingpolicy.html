@@ -25,32 +25,30 @@
             <h5 class="card-header">
                 Routing Policy
             </h5>
-            <div class="card-body">
-                <table class="table table-hover attr-table">
-                    <tr>
-                        <td>Name</td>
-                        <td>{{ object.name }}</td>
-                    </tr>
-                    <tr>
-                        <td>Description</td>
-                        <td>{{ object.description|placeholder }}</td>
-                    </tr>
-                    <tr>
-                        <td>Weight</td>
-                        <td>{{ object.weight|placeholder }}</td>
-                    </tr>
-                    <tr>
-                        <td>Scope</td>
-                        <td>
-                            {% if object.scope %}
-                            <a href="{{ object.scope.get_absolute_url }}">{{ object.scope }}</a>
-                            {% else %}
-                            <span class="text-muted">None</span>
-                            {% endif %}
-                        </td>
-                    </tr>
-                </table>
-            </div>
+            <table class="table table-hover attr-table">
+                <tr>
+                    <td>Name</td>
+                    <td>{{ object.name }}</td>
+                </tr>
+                <tr>
+                    <td>Description</td>
+                    <td>{{ object.description|placeholder }}</td>
+                </tr>
+                <tr>
+                    <td>Weight</td>
+                    <td>{{ object.weight|placeholder }}</td>
+                </tr>
+                <tr>
+                    <td>Scope</td>
+                    <td>
+                        {% if object.scope %}
+                        <a href="{{ object.scope.get_absolute_url }}">{{ object.scope }}</a>
+                        {% else %}
+                        <span class="text-muted">None</span>
+                        {% endif %}
+                    </td>
+                </tr>
+            </table>
         </div>
         {% include 'inc/panels/custom_fields.html' %}
         {% include 'inc/panels/tags.html' %}
@@ -62,7 +60,7 @@
             <h5 class="card-header">
                 Related BGP Sessions
             </h5>
-            <div class="card-body">
+            <div class="table-responsive">
                 {% render_table related_session_table 'inc/table.html' %}
             </div>
             {% plugin_right_page object %}
@@ -75,7 +73,7 @@
             <h5 class="card-header">
                 Related Redistributing
             </h5>
-            <div class="card-body">
+            <div class="table-responsive">
                 {% render_table related_redistributing_table 'inc/table.html' %}
             </div>
             {% plugin_full_width_page object %}
@@ -88,7 +86,7 @@
             <h5 class="card-header">
                 Rules
             </h5>
-            <div class="card-body">
+            <div class="table-responsive">
                 {% render_table rules_table 'inc/table.html' %}
             </div>
             {% plugin_full_width_page object %}

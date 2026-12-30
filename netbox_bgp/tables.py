@@ -109,7 +109,7 @@ class CommunityListRuleTable(NetBoxTable):
         linkify=True
     )
     action = ChoiceFieldColumn()
-    community = tables.Column(
+    value = tables.Column(
         verbose_name='Community',
         linkify=True,
     )
@@ -118,7 +118,7 @@ class CommunityListRuleTable(NetBoxTable):
         model = CommunityListRule
         fields = (
             'pk', 'community_list',
-            'action', 'community',
+            'action', 'value',
         )
 
 
@@ -132,6 +132,7 @@ class BGPSessionTable(NetBoxTable):
     local_address = tables.LinkColumn()
     local_as = tables.LinkColumn()
     remote_address = tables.LinkColumn()
+    remote_prefix = tables.LinkColumn()
     remote_as = tables.LinkColumn()
     site = tables.LinkColumn()
     peer_group = tables.LinkColumn()
@@ -149,8 +150,8 @@ class BGPSessionTable(NetBoxTable):
         model = BGPSession
         fields = (
             'pk', 'name', 'device', 'virtualmachine', 'local_address', 'local_as',
-            'remote_address', 'remote_as', 'description', 'peer_group',
-            'site', 'status', 'tenant', 'tags', 'actions'
+            'remote_address', 'remote_prefix', 'remote_as','remote_as_macro', 'description', 'peer_group',
+            'site', 'status', 'tenant', 'tags', 'actions', 'max_prefixes'
         )
         default_columns = (
             'pk', 'name', 'device', 'virtualmachine', 'local_address', 'local_as',
@@ -177,6 +178,10 @@ class RoutingPolicyTable(NetBoxTable):
 
 class BGPPeerGroupTable(NetBoxTable):
     name = tables.LinkColumn()
+    local_as = tables.Column(linkify=True, verbose_name='Local AS')
+    remote_as = tables.Column(linkify=True, verbose_name='Remote AS')
+    prefix_list_in = tables.Column(linkify=True, verbose_name='Prefix List (in)')
+    prefix_list_out = tables.Column(linkify=True, verbose_name='Prefix List (out)')
     import_policies = tables.TemplateColumn(
         template_code=POLICIES,
         orderable=False
@@ -200,8 +205,11 @@ class BGPPeerGroupTable(NetBoxTable):
     class Meta(NetBoxTable.Meta):
         model = BGPPeerGroup
         fields = (
-            'pk', 'name', 'description', 'scope_type', 'scope', 'tags',
-            'import_policies', 'export_policies', 'actions'
+            'pk', 'name', 'description', 'tags',
+            'local_as', 'remote_as',
+            'import_policies', 'export_policies',
+            'prefix_list_in', 'prefix_list_out',
+            'scope_type', 'scope', 'actions'
         )
         default_columns = (
             'pk', 'name', 'description'

@@ -1,5 +1,6 @@
 """NetBox configuration file."""
 import os
+import sys
 
 # For reference see http://netbox.readthedocs.io/en/latest/configuration/mandatory-settings/
 # Based on https://github.com/digitalocean/netbox/blob/develop/netbox/netbox/configuration.example.py
@@ -92,7 +93,7 @@ CORS_ORIGIN_REGEX_WHITELIST = []
 # Set to True to enable server debugging. WARNING: Debugging introduces a substantial performance penalty and may reveal
 # sensitive information about your installation. Only enable debugging while performing testing. Never enable debugging
 # on a production system.
-DEBUG = True
+DEBUG = 'test' not in sys.argv
 DEVELOPER = True
 
 # Email settings
@@ -194,3 +195,6 @@ TIME_FORMAT = os.environ.get("TIME_FORMAT", "g:i a")
 SHORT_TIME_FORMAT = os.environ.get("SHORT_TIME_FORMAT", "H:i:s")
 DATETIME_FORMAT = os.environ.get("DATETIME_FORMAT", "N j, Y g:i a")
 SHORT_DATETIME_FORMAT = os.environ.get("SHORT_DATETIME_FORMAT", "Y-m-d H:i")
+API_TOKEN_PEPPERS = {
+  1: '=Qy+F=OTeGskWQ(wTMgjc+NPPlz6YwFXY=KHIIg=wpYXT&e(6u8'
+}

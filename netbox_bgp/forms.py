@@ -1,4 +1,5 @@
 from django import forms
+from django.conf import settings
 from utilities.forms.rendering import FieldSet
 from django.contrib.contenttypes.models import ContentType
 from django.core.exceptions import (
@@ -18,6 +19,7 @@ from utilities.forms.fields import (
     CSVModelChoiceField,
     CSVModelMultipleChoiceField,
     DynamicModelMultipleChoiceField,
+    JSONField,
     TagFilterField,
     CSVChoiceField,
     CommentField,
@@ -113,7 +115,7 @@ class ASPathListRuleFilterForm(NetBoxModelFilterSetForm):
     aspath_list = DynamicModelChoiceField(queryset=ASPathList.objects.all(), required=False)
     tag = TagFilterField(model)
 
-    
+
 class ASPathListForm(NetBoxModelForm):
     scope_type = ContentTypeChoiceField(
         queryset=ContentType.objects.filter(model__in=VLANGROUP_SCOPE_TYPES),
@@ -243,7 +245,7 @@ class ASPathListRuleImportForm(NetBoxModelImportForm):
 
     class Meta:
         model = ASPathListRule
-        fields = ["aspath_list", "index", "action", "pattern", "description", "tags", "comments"]   
+        fields = ["aspath_list", "index", "action", "pattern", "description", "tags", "comments"]
 
 
 class ASPathListRuleForm(NetBoxModelForm):
@@ -479,16 +481,28 @@ class CommunityListRuleForm(NetBoxModelForm):
         required=False,
         help_text="Community",
     )
+    community_custom = forms.CharField(
+        required=False,
+        label="Community (custom)",
+        help_text="Free-form value, e.g. a regular expression such as ^65001:.*$",
+    )
 
     comments = CommentField()
 
     class Meta:
         model = CommunityListRule
-        fields = ["community_list", "action", "community", "tags", "comments"]
+        fields = [
+            "community_list",
+            "action",
+            "community",
+            "community_custom",
+            "tags",
+            "comments",
+        ]
 
 
 class BGPSessionForm(NetBoxModelForm):
-    name = forms.CharField(max_length=64, required=False)
+    name = forms.CharField(max_length=256, required=False)
     site = DynamicModelChoiceField(queryset=Site.objects.all(), required=False)
     device = DynamicModelChoiceField(
         queryset=Device.objects.all(), required=False, query_params={"site_id": "$site"}
@@ -506,11 +520,24 @@ class BGPSessionForm(NetBoxModelForm):
     remote_as = DynamicModelChoiceField(
         queryset=ASN.objects.all(), label=_("Remote AS")
     )
+    remote_as_macro = forms.CharField(
+        label=_("Remote AS Macro"),
+        max_length=255,
+        required=False,
+    )
     local_address = DynamicModelChoiceField(
         queryset=IPAddress.objects.all(), query_params={"device_id": "$device"}
     )
     remote_address = DynamicModelChoiceField(
         queryset=IPAddress.objects.all(),
+        required=False,
+        label=_("Remote Address"),
+    )
+    remote_prefix = DynamicModelChoiceField(
+        queryset=Prefix.objects.all(),
+        required=False,
+        label=_("Remote Prefix"),
+        help_text=_("Peer subnet, for dynamic (listen range) peering"),
     )
     peer_group = DynamicModelChoiceField(
         queryset=BGPPeerGroup.objects.all(),
@@ -543,6 +570,12 @@ class BGPSessionForm(NetBoxModelForm):
             api_url="/api/plugins/bgp/prefix-list/",
         ),
     )
+    max_prefixes = forms.IntegerField(
+        label=_("Maximum Prefixes"),
+        required=False,
+        min_value=1,
+    )
+    extra_attributes = JSONField(required=False, label=_("Extra Attributes"))
     comments = CommentField()
 
 
@@ -559,10 +592,11 @@ class BGPSessionForm(NetBoxModelForm):
             "tags",
             name="Session",
         ),
-        FieldSet("remote_as", "remote_address", name="Remote"),
+        FieldSet("remote_as","remote_as_macro", "remote_address", "remote_prefix", name="Remote"),
         FieldSet("local_as", "local_address", name="Local"),
         FieldSet("import_policies", "export_policies", name="Policies"),
-        FieldSet("prefix_list_in", "prefix_list_out", name="Prefixes"),
+        FieldSet("max_prefixes","prefix_list_in", "prefix_list_out", name="Prefixes"),
+        FieldSet("extra_attributes", name="Extra Attributes"),
     )
 
     class Meta:
@@ -593,22 +627,57 @@ class BGPSessionForm(NetBoxModelForm):
         }
 
 
+def _remote_address_strict():
+    return settings.PLUGINS_CONFIG.get("netbox_bgp", {}).get(
+        "remote_address_strict", False
+    )
+
+
 class BGPSessionAddForm(BGPSessionForm):
-    remote_address = IPNetworkFormField()
+    remote_address = IPNetworkFormField(required=False)
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if _remote_address_strict():
+            # Replace the free-text CIDR input with a selector limited to
+            # existing IPs, matching BGPSessionForm's edit behaviour.
+            self.fields["remote_address"] = DynamicModelChoiceField(
+                queryset=IPAddress.objects.all(),
+                required=False,
+                label=_("Remote Address"),
+            )
 
     def clean_remote_address(self):
-        try:
-            ip = IPAddress.objects.get(address=str(self.cleaned_data["remote_address"]))
-        except MultipleObjectsReturned:
-            ip = IPAddress.objects.filter(
-                address=str(self.cleaned_data["remote_address"])
-            ).first()
-        except ObjectDoesNotExist:
-            ip = IPAddress.objects.create(
-                address=str(self.cleaned_data["remote_address"])
-            )
+        # Blank is permitted: the session may be keyed on remote_prefix instead.
+        # Model.clean() enforces that exactly one of the two is set.
+        if not self.cleaned_data.get("remote_address"):
+            return None
+        if _remote_address_strict():
+            return self.cleaned_data["remote_address"]
+        address = str(self.cleaned_data["remote_address"])
+        # filter().first() rather than get(): the same address may exist in more
+        # than one VRF, in which case the first match is used.
+        ip = IPAddress.objects.filter(address=address).first()
+        if ip is None:
+            # Deliberately left unsaved. Validation is not wrapped in a
+            # transaction, so creating the row here would leave an orphan
+            # IPAddress behind whenever a later check fails — e.g. Model.clean()
+            # rejecting a session that set both remote_address and
+            # remote_prefix. save() persists it instead, inside the view's
+            # transaction, once the whole form is known to be valid.
+            ip = IPAddress(address=address)
         self.cleaned_data["remote_address"] = ip
         return self.cleaned_data["remote_address"]
+
+    def save(self, *args, **kwargs):
+        # Persist the auto-created remote address, if any, before the session
+        # that points at it. Done regardless of commit: an unsaved FK target
+        # would make the caller's own instance.save() raise.
+        ip = self.instance.remote_address
+        if ip is not None and ip.pk is None:
+            ip.save()
+            self.instance.remote_address = ip
+        return super().save(*args, **kwargs)
 
 
 class BGPSessionImportForm(NetBoxModelImportForm):
@@ -648,7 +717,14 @@ class BGPSessionImportForm(NetBoxModelImportForm):
     remote_address = CSVModelChoiceField(
         queryset=IPAddress.objects.all(),
         to_field_name="address",
+        required=False,
         help_text=_("Remote IP Address"),
+    )
+    remote_prefix = CSVModelChoiceField(
+        queryset=Prefix.objects.all(),
+        to_field_name="prefix",
+        required=False,
+        help_text=_("Remote peer subnet, for dynamic peering"),
     )
     local_as = CSVModelChoiceField(
         queryset=ASN.objects.all(),
@@ -706,11 +782,14 @@ class BGPSessionImportForm(NetBoxModelImportForm):
             "export_policies",
             "local_address",
             "remote_address",
+            "remote_prefix",
             "local_as",
             "remote_as",
+            "remote_as_macro",
             "tags",
             "prefix_list_in",
             "prefix_list_out",
+            "max_prefixes",
         ]
 
 
@@ -725,6 +804,7 @@ class BGPSessionFilterForm(NetBoxModelFilterSetForm):
     )
     by_local_address = forms.CharField(required=False, label="Local Address")
     by_remote_address = forms.CharField(required=False, label="Remote Address")
+    by_remote_prefix = forms.CharField(required=False, label="Remote Prefix")
     device_id = DynamicModelMultipleChoiceField(
         queryset=Device.objects.all(), required=False, label=_("Device")
     )
@@ -782,6 +862,7 @@ class BGPSessionBulkEditForm(NetBoxModelBulkEditForm):
     site = DynamicModelChoiceField(
         label=_("Site"), queryset=Site.objects.all(), required=False
     )
+
     status = forms.ChoiceField(
         label=_('Status'),
         choices=add_blank_choice(SessionStatusChoices),
@@ -795,6 +876,11 @@ class BGPSessionBulkEditForm(NetBoxModelBulkEditForm):
     )
     local_as = DynamicModelChoiceField(queryset=ASN.objects.all(), required=False)
     remote_as = DynamicModelChoiceField(queryset=ASN.objects.all(), required=False)
+    remote_as_macro = forms.CharField(
+        label=_("Remote AS Macro"),
+        max_length=255,
+        required=False,
+    )
     peer_group = DynamicModelChoiceField(
         queryset=BGPPeerGroup.objects.all(),
         required=False,
@@ -812,6 +898,11 @@ class BGPSessionBulkEditForm(NetBoxModelBulkEditForm):
         required=False,
         widget=APISelectMultiple(api_url="/api/plugins/bgp/routing-policy/"),
     )
+    max_prefixes = forms.IntegerField(
+        label=_("Maximum Prefixes"),
+        required=False,
+        min_value=1,
+    )
 
     model = BGPSession
 
@@ -828,10 +919,10 @@ class BGPSessionBulkEditForm(NetBoxModelBulkEditForm):
             "tags",
             name="Session",
         ),
-        FieldSet("remote_as", "remote_address", name="Remote"),
+        FieldSet("remote_as","remote_as_macro", "remote_address", name="Remote"),
         FieldSet("local_as", "local_address", name="Local"),
         FieldSet("import_policies", "export_policies", name="Policies"),
-        FieldSet("prefix_list_in", "prefix_list_out", name="Prefixes"),
+        FieldSet("max_prefixes", "prefix_list_in", "prefix_list_out", name="Prefixes"),
     )
 
     nullable_fields = [
@@ -1067,6 +1158,16 @@ class BGPPeerGroupForm(NetBoxModelForm):
         disabled=True,
         selector=True
     )
+    local_as = DynamicModelChoiceField(
+        queryset=ASN.objects.all(),
+        required=False,
+        label=_("Local AS"),
+    )
+    remote_as = DynamicModelChoiceField(
+        queryset=ASN.objects.all(),
+        required=False,
+        label=_("Remote AS"),
+    )
     import_policies = DynamicModelMultipleChoiceField(
         queryset=RoutingPolicy.objects.all(),
         required=False,
@@ -1077,6 +1178,17 @@ class BGPPeerGroupForm(NetBoxModelForm):
         required=False,
         widget=APISelectMultiple(api_url="/api/plugins/bgp/routing-policy/"),
     )
+    prefix_list_in = DynamicModelChoiceField(
+        queryset=PrefixList.objects.all(),
+        required=False,
+        widget=APISelect(api_url="/api/plugins/bgp/prefix-list/"),
+    )
+    prefix_list_out = DynamicModelChoiceField(
+        queryset=PrefixList.objects.all(),
+        required=False,
+        widget=APISelect(api_url="/api/plugins/bgp/prefix-list/"),
+    )
+    extra_attributes = JSONField(required=False, label=_("Extra Attributes"))
     comments = CommentField()
 
     fieldsets = (
@@ -1093,8 +1205,13 @@ class BGPPeerGroupForm(NetBoxModelForm):
         fields = [
             "name",
             "description",
+            "local_as",
+            "remote_as",
             "import_policies",
             "export_policies",
+            "prefix_list_in",
+            "prefix_list_out",
+            "extra_attributes",
             "tags",
             "comments",
         ]
@@ -1130,10 +1247,18 @@ class BGPPeerGroupForm(NetBoxModelForm):
         self.instance.scope = self.cleaned_data.get("scope")
 
 class BGPPeerGroupImportForm(NetBoxModelImportForm):
-    scope_type = CSVContentTypeField(
-        queryset=ContentType.objects.filter(model__in=VLANGROUP_SCOPE_TYPES),
+
+    local_as = CSVModelChoiceField(
+        queryset=ASN.objects.all(),
+        to_field_name="asn",
         required=False,
-        label=_('Scope type (app & model)')
+        help_text=_("Local ASN"),
+    )
+    remote_as = CSVModelChoiceField(
+        queryset=ASN.objects.all(),
+        to_field_name="asn",
+        required=False,
+        help_text=_("Remote ASN"),
     )
     import_policies = CSVModelMultipleChoiceField(
         queryset=RoutingPolicy.objects.all(),
@@ -1147,10 +1272,38 @@ class BGPPeerGroupImportForm(NetBoxModelImportForm):
         required=False,
         help_text=_("Export policies name"),
     )
+    prefix_list_in = CSVModelChoiceField(
+        queryset=PrefixList.objects.all(),
+        to_field_name="name",
+        required=False,
+        help_text=_("Inbound prefix list name"),
+    )
+    prefix_list_out = CSVModelChoiceField(
+        queryset=PrefixList.objects.all(),
+        to_field_name="name",
+        required=False,
+        help_text=_("Outbound prefix list name"),
+    )
+    scope_type = CSVContentTypeField(
+        queryset=ContentType.objects.filter(model__in=VLANGROUP_SCOPE_TYPES),
+        required=False,
+        label=_('Scope type (app & model)')
+    )
 
     class Meta:
         model = BGPPeerGroup
-        fields = ("name", "description", "scope_type", "scope_id", "import_policies", "export_policies", "tags")
+        fields = (
+            "name",
+            "description",
+            "local_as",
+            "remote_as",
+            "import_policies",
+            "export_policies",
+            "prefix_list_in",
+            "prefix_list_out",
+            "scope_id"
+            "tags",
+        )
         labels = {
             "scope_id": "Scope ID",
         }
@@ -1171,6 +1324,16 @@ class BGPPeerGroupBulkEditForm(NetBoxModelBulkEditForm):
         selector=True
     )
 
+    local_as = DynamicModelChoiceField(
+        queryset=ASN.objects.all(),
+        required=False,
+        label=_("Local AS"),
+    )
+    remote_as = DynamicModelChoiceField(
+        queryset=ASN.objects.all(),
+        required=False,
+        label=_("Remote AS"),
+    )
     import_policies = DynamicModelMultipleChoiceField(
         queryset=RoutingPolicy.objects.all(),
         required=False,
@@ -1181,6 +1344,16 @@ class BGPPeerGroupBulkEditForm(NetBoxModelBulkEditForm):
         required=False,
         widget=APISelectMultiple(api_url="/api/plugins/bgp/routing-policy/"),
     )
+    prefix_list_in = DynamicModelChoiceField(
+        queryset=PrefixList.objects.all(),
+        required=False,
+        widget=APISelect(api_url="/api/plugins/bgp/prefix-list/"),
+    )
+    prefix_list_out = DynamicModelChoiceField(
+        queryset=PrefixList.objects.all(),
+        required=False,
+        widget=APISelect(api_url="/api/plugins/bgp/prefix-list/"),
+    )
 
     model = BGPPeerGroup
     fieldsets = (
@@ -1188,7 +1361,14 @@ class BGPPeerGroupBulkEditForm(NetBoxModelBulkEditForm):
         FieldSet("scope_type", "scope",  name=_("Scope")),
     )
     nullable_fields = [
-        "description", "scope", "import_policies", "export_policies"
+        "description",
+        "local_as",
+        "remote_as",
+        "import_policies",
+        "export_policies",
+        "prefix_list_in",
+        "prefix_list_out",
+        "scope",
     ]
 
     def __init__(self, *args, **kwargs):
@@ -1219,7 +1399,7 @@ class RoutingPolicyRuleForm(NetBoxModelForm):
         queryset=CommunityList.objects.all(),
         required=False,
     )
-    
+
     match_ip_address = DynamicModelMultipleChoiceField(
         queryset=PrefixList.objects.all(),
         required=False,
@@ -1239,7 +1419,7 @@ class RoutingPolicyRuleForm(NetBoxModelForm):
     match_aspath_list = DynamicModelMultipleChoiceField(
         queryset=ASPathList.objects.all(),
         required=False,
-    )   
+    )
 
     match_custom = forms.JSONField(
         label="Custom Match",
@@ -1275,7 +1455,6 @@ class RoutingPolicyRuleForm(NetBoxModelForm):
             "tags",
             "comments",
         ]
-
 
 class RoutingPolicyRuleImportForm(NetBoxModelImportForm):
     routing_policy = CSVModelChoiceField(
@@ -1540,7 +1719,7 @@ class PrefixListRuleImportForm(NetBoxModelImportForm):
             "tags",
             "comments",
         )
-        
+
 class PrefixListRuleForm(NetBoxModelForm):
     prefix = DynamicModelChoiceField(
         queryset=Prefix.objects.all(),

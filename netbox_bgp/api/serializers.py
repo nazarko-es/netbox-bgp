@@ -62,11 +62,13 @@ class ASPathListSerializer(NetBoxModelSerializer):
             "scope_type",
             "scope_id",
             "scope",
+            "comments",
             "tags",
             "custom_fields",
-            "comments",
+            "created",
+            "last_updated",
         ]
-        brief_fields = ("id", "url", "display", "name", "description")    
+        brief_fields = ("id", "url", "display", "name", "description")
 
     @extend_schema_field(JSONField(allow_null=True))
     def get_scope(self, obj):
@@ -85,16 +87,16 @@ class ASPathListRuleSerializer(NetBoxModelSerializer):
         fields = [
             "id",
             "description",
-            "tags",
-            "custom_fields",
             "display",
             "aspath_list",
-            "created",
-            "last_updated",
             "index",
             "action",
             "pattern",
             "comments",
+            "tags",
+            "custom_fields",
+            "created",
+            "last_updated",
         ]
         brief_fields = ("id", "display", "description")
 
@@ -131,9 +133,11 @@ class RoutingPolicySerializer(NetBoxModelSerializer):
             "scope_id",
             "scope",
             "redistributing",
+            "comments",
             "tags",
             "custom_fields",
-            "comments",
+            "created",
+            "last_updated",
         )
         brief_fields = ("id", "url", "display", "name", "description")
 
@@ -172,9 +176,11 @@ class PrefixListSerializer(NetBoxModelSerializer):
             "scope_id",
             "scope",
             "family",
+            "comments",
             "tags",
             "custom_fields",
-            "comments",
+            "created",
+            "last_updated",
         )
         brief_fields = ("id", "url", "display", "name", "description")
 
@@ -190,6 +196,10 @@ class PrefixListSerializer(NetBoxModelSerializer):
 class BGPPeerGroupSerializer(NetBoxModelSerializer):
     url = HyperlinkedIdentityField(view_name="plugins-api:netbox_bgp-api:bgppeergroup-detail")
 
+    local_as = ASNSerializer(nested=True, required=False, allow_null=True)
+    remote_as = ASNSerializer(nested=True, required=False, allow_null=True)
+    prefix_list_in = PrefixListSerializer(nested=True, required=False, allow_null=True)
+    prefix_list_out = PrefixListSerializer(nested=True, required=False, allow_null=True)
     scope_type = ContentTypeField(
         queryset=ContentType.objects.filter(
             model__in=VLANGROUP_SCOPE_TYPES
@@ -225,13 +235,21 @@ class BGPPeerGroupSerializer(NetBoxModelSerializer):
             "display",
             "name",
             "description",
+            "local_as",
+            "remote_as",
             "scope_type",
             "scope_id",
             "scope",
             "import_policies",
             "export_policies",
+            "prefix_list_in",
+            "prefix_list_out",
+            "extra_attributes",
             "comments",
+            "tags",
             "custom_fields",
+            "created",
+            "last_updated",
         )
         brief_fields = ("id", "url", "display", "name", "description")
 
@@ -252,7 +270,8 @@ class BGPSessionSerializer(NetBoxModelSerializer):
     device = DeviceSerializer(nested=True, required=False, allow_null=True)
     virtualmachine = VirtualMachineSerializer(nested=True, required=False, allow_null=True)
     local_address = IPAddressSerializer(nested=True, required=True, allow_null=False)
-    remote_address = IPAddressSerializer(nested=True, required=True, allow_null=False)
+    remote_address = IPAddressSerializer(nested=True, required=False, allow_null=True)
+    remote_prefix = PrefixSerializer(nested=True, required=False, allow_null=True)
     local_as = ASNSerializer(nested=True, required=True, allow_null=False)
     remote_as = ASNSerializer(nested=True, required=True, allow_null=False)
     peer_group = BGPPeerGroupSerializer(nested=True, required=False, allow_null=True)
@@ -280,8 +299,6 @@ class BGPSessionSerializer(NetBoxModelSerializer):
         fields = (
             "id",
             "url",
-            "tags",
-            "custom_fields",
             "display",
             "status",
             "site",
@@ -290,47 +307,26 @@ class BGPSessionSerializer(NetBoxModelSerializer):
             "virtualmachine",
             "local_address",
             "remote_address",
+            "remote_prefix",
             "local_as",
             "remote_as",
+            "remote_as_macro",
             "peer_group",
             "import_policies",
             "export_policies",
+            "max_prefixes",
             "prefix_list_in",
             "prefix_list_out",
-            "created",
-            "last_updated",
+            "extra_attributes",
             "name",
             "description",
             "comments",
+            "tags",
+            "custom_fields",
+            "created",
+            "last_updated",
         )
         brief_fields = ("id", "url", "display", "name", "description")
-
-    def to_representation(self, instance):
-        ret = super().to_representation(instance)
-
-        if instance is not None:
-            if instance.peer_group:
-                for pol in instance.peer_group.import_policies.difference(
-                    instance.import_policies.all()
-                ):
-                    ret["import_policies"].append(
-                        RoutingPolicySerializer(
-                            pol,
-                            context={"request": self.context["request"]},
-                            nested=True,
-                        ).data
-                    )
-                for pol in instance.peer_group.export_policies.difference(
-                    instance.export_policies.all()
-                ):
-                    ret["export_policies"].append(
-                        RoutingPolicySerializer(
-                            pol,
-                            context={"request": self.context["request"]},
-                            nested=True,
-                        ).data
-                    )
-        return ret
 
 
 class CommunitySerializer(NetBoxModelSerializer):
@@ -343,18 +339,18 @@ class CommunitySerializer(NetBoxModelSerializer):
         fields = (
             "id",
             "url",
-            "tags",
-            "custom_fields",
             "display",
             "status",
             "tenant",
-            "created",
-            "last_updated",
             "description",
             "value",
             "site",
             "role",
             "comments",
+            "tags",
+            "custom_fields",
+            "created",
+            "last_updated",
         )
         brief_fields = ("id", "url", "display", "value", "description")
 
@@ -381,12 +377,14 @@ class CommunityListSerializer(NetBoxModelSerializer):
             "name",
             "display",
             "description",
+            "comments",
             "scope_type",
             "scope_id",
             "scope",
             "tags",
             "custom_fields",
-            "comments",
+            "created",
+            "last_updated",
         )
         brief_fields = ("id", "url", "display", "name", "description")
 
@@ -407,16 +405,17 @@ class CommunityListRuleSerializer(NetBoxModelSerializer):
         model = CommunityListRule
         fields = (
             "id",
-            "tags",
-            "custom_fields",
             "display",
             "description",
             "community_list",
-            "created",
-            "last_updated",
             "action",
             "community",
+            "community_custom",
             "comments",
+            "tags",
+            "custom_fields",
+            "created",
+            "last_updated",
         )
         brief_fields = ("id", "display", "description")
 
@@ -463,7 +462,7 @@ class RoutingPolicyRuleSerializer(NetBoxModelSerializer):
         required=False,
         allow_null=True,
         many=True,
-    )  
+    )
 
     class Meta:
         model = RoutingPolicyRule
@@ -482,9 +481,11 @@ class RoutingPolicyRuleSerializer(NetBoxModelSerializer):
             "match_ipv6_address",
             "description",
             "continue_entry",
+            "comments",
             "tags",
             "custom_fields",
-            "comments",
+            "created",
+            "last_updated",
         )
         brief_fields = ("id", "display", "description")
 
@@ -499,12 +500,8 @@ class PrefixListRuleSerializer(NetBoxModelSerializer):
         fields = (
             "id",
             "description",
-            "tags",
-            "custom_fields",
             "display",
             "prefix_list",
-            "created",
-            "last_updated",
             "index",
             "action",
             "prefix_custom",
@@ -512,6 +509,10 @@ class PrefixListRuleSerializer(NetBoxModelSerializer):
             "le",
             "prefix",
             "comments",
+            "tags",
+            "custom_fields",
+            "created",
+            "last_updated",
         )
         brief_fields = ("id", "display", "description")
 
