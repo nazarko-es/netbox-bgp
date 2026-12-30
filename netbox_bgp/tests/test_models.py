@@ -1,10 +1,12 @@
 from django.core.exceptions import ValidationError
+from django.db import transaction
 from django.db.utils import IntegrityError
 from django.test import TestCase
 
 from tenancy.models import Tenant
-from dcim.models import Site, Device, Manufacturer, DeviceRole, DeviceType
+from dcim.models import Region, Site, Device, Manufacturer, DeviceRole, DeviceType
 from ipam.models import IPAddress, ASN, RIR, Prefix
+from utilities.exceptions import AbortRequest
 
 from netbox_bgp.models import (
     BGPSession, Community, CommunityList, CommunityListRule,
@@ -25,6 +27,25 @@ class RoutingPolicyTestCase(TestCase):
     def test_create_routing_policy(self):
         self.assertTrue(isinstance(self.rp, RoutingPolicy))
         self.assertEqual(self.rp.__str__(), self.rp.name)
+
+    def test_protect_scope_until_detached(self):
+        site = Site.objects.create(name='BGP', slug='bgp')
+        self.rp.scope = site
+        self.rp.save()
+
+        # A matching primary key in another scope type must not block deletion.
+        Region.objects.create(pk=site.pk, name='Region', slug='region').delete()
+        with self.assertRaises(AbortRequest), transaction.atomic():
+            site.delete()
+        with self.assertRaises(AbortRequest), transaction.atomic():
+            Site.objects.filter(pk=site.pk).delete()
+        self.rp.refresh_from_db()
+        self.assertEqual(self.rp.scope, site)
+
+        self.rp.scope = None
+        self.rp.save()
+        site.delete()
+        self.assertTrue(RoutingPolicy.objects.filter(pk=self.rp.pk).exists())
 
     def test_unique_together(self):
         rp = RoutingPolicy(name=self.rp.name, description=self.rp.description)

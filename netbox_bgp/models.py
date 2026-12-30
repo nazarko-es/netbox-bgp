@@ -54,6 +54,7 @@ class ASPathList(NetBoxModel):
         constraints = (
             models.UniqueConstraint(
                 fields=('scope_type', 'scope_id', 'name', 'description'),
+                nulls_distinct=False,
                 name='%(app_label)s_%(class)s_unique_scope_name_description'
             ),
         )
@@ -144,6 +145,7 @@ class RoutingPolicy(NetBoxModel):
         constraints = (
             models.UniqueConstraint(
                 fields=('scope_type', 'scope_id', 'name', 'description'),
+                nulls_distinct=False,
                 name='%(app_label)s_%(class)s_unique_scope_name_description'
             ),
         )
@@ -234,6 +236,7 @@ class BGPPeerGroup(NetBoxModel):
         constraints = (
             models.UniqueConstraint(
                 fields=('scope_type', 'scope_id', 'name', 'description'),
+                nulls_distinct=False,
                 name='%(app_label)s_%(class)s_unique_scope_name_description'
             ),
         )
@@ -349,6 +352,7 @@ class CommunityList(NetBoxModel):
         constraints = (
             models.UniqueConstraint(
                 fields=('scope_type', 'scope_id', 'name', 'description'),
+                nulls_distinct=False,
                 name='%(app_label)s_%(class)s_unique_scope_name_description'
             ),
         )
@@ -462,6 +466,7 @@ class PrefixList(NetBoxModel):
         constraints = (
             models.UniqueConstraint(
                 fields=('scope_type', 'scope_id', 'name', 'description', 'family'),
+                nulls_distinct=False,
                 name='%(app_label)s_%(class)s_unique_scope_name_description'
             ),
         )
@@ -879,7 +884,7 @@ class Redistributing(NetBoxModel):
     )
     vrf = models.ForeignKey(
         to='ipam.VRF',
-        on_delete=models.CASCADE,
+        on_delete=models.PROTECT,
         blank=True,
         null=True
     )
@@ -912,7 +917,9 @@ class Redistributing(NetBoxModel):
     redistribute_policy = models.ForeignKey(
         RoutingPolicy,
         related_name='redistributing',
-        on_delete=models.CASCADE,
+        on_delete=models.PROTECT,
+        blank=True,
+        null=True,
     )
     comments = models.TextField(
         blank=True
@@ -924,9 +931,17 @@ class Redistributing(NetBoxModel):
             models.Index(fields=('scope_type', 'scope_id')),
         )
         constraints = (
+            models.CheckConstraint(
+                condition=(
+                    models.Q(device__isnull=False, virtualmachine__isnull=True) |
+                    models.Q(device__isnull=True, virtualmachine__isnull=False)
+                ),
+                name='%(app_label)s_%(class)s_device_or_vm'
+            ),
             models.UniqueConstraint(
                 fields=('scope_type', 'scope_id', 'name', 'device', 'virtualmachine', 'redistribute_source', 'vrf'),
-                name='%(app_label)s_%(class)s_unique_scope_name_description'
+                nulls_distinct=False,
+                name='%(app_label)s_%(class)s_unique_target_source'
             ),
         )
 

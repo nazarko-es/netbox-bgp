@@ -237,9 +237,10 @@ class DeviceRelatedObjects(PluginTemplateExtension):
 
     def full_width_page(self):
         obj = self.context['object']
-        sess = BGPSession.objects.filter(device=obj)
+        user = self.context['request'].user
+        sess = BGPSession.objects.filter(device=obj).restrict(user, 'view')
         sess_table = BGPSessionTable(sess)
-        redistributing = Redistributing.objects.filter(device=obj)
+        redistributing = Redistributing.objects.filter(device=obj).restrict(user, 'view')
         redistributing_table = RedistributingTable(redistributing)
         return self.render(
             'netbox_bgp/device_extend.html',
@@ -255,12 +256,13 @@ class VirtualmachineRelatedObjects(PluginTemplateExtension):
 
     def full_width_page(self):
         obj = self.context['object']
-        sess = BGPSession.objects.filter(virtualmachine=obj)
+        user = self.context['request'].user
+        sess = BGPSession.objects.filter(virtualmachine=obj).restrict(user, 'view')
         sess_table = BGPSessionTable(sess)
-        redistributing = Redistributing.objects.filter(virtualmachine=obj)
+        redistributing = Redistributing.objects.filter(virtualmachine=obj).restrict(user, 'view')
         redistributing_table = RedistributingTable(redistributing)
         return self.render(
-            'netbox_bgp/device_extend.html',
+            'netbox_bgp/virtualmachine_extend.html',
             extra_context={
                 'related_session_table': sess_table,
                 'related_redistributing_table': redistributing_table

@@ -1,3 +1,5 @@
+from dataclasses import dataclass
+
 import strawberry
 import strawberry_django
 from strawberry.scalars import ID
@@ -80,8 +82,17 @@ __all__ = (
     "RoutingPolicyRuleFilter",
 )
 
+
+@dataclass
+class ScopeFilterMixin:
+    scope_type: Annotated["ContentTypeFilter", strawberry.lazy("core.graphql.filters")] | None = (
+        strawberry_django.filter_field()
+    )
+    scope_id: ID | None = strawberry_django.filter_field()
+
+
 @strawberry_django.filter_type(ASPathList, lookups=True)
-class NetBoxBGPASPathListFilter(NetBoxModelFilter):
+class NetBoxBGPASPathListFilter(ScopeFilterMixin, NetBoxModelFilter):
     name: StrFilterLookup[str] | None = strawberry_django.filter_field()
     description: StrFilterLookup[str] | None = strawberry_django.filter_field()
 
@@ -185,12 +196,12 @@ class NetBoxBGPSessionFilter(TenancyFilterMixin, NetBoxModelFilter):
 
 
 @strawberry_django.filter_type(BGPPeerGroup, lookups=True)
-class NetBoxBGPBGPPeerGroupFilter(NetBoxModelFilter):
+class NetBoxBGPBGPPeerGroupFilter(ScopeFilterMixin, NetBoxModelFilter):
     name: StrFilterLookup[str] | None = strawberry_django.filter_field()
     description: StrFilterLookup[str] | None = strawberry_django.filter_field()
 
 @strawberry_django.filter_type(RoutingPolicy, lookups=True)
-class NetBoxBGPRoutingPolicyFilter(NetBoxModelFilter):
+class NetBoxBGPRoutingPolicyFilter(ScopeFilterMixin, NetBoxModelFilter):
     name: StrFilterLookup[str] | None = strawberry_django.filter_field()
     description: StrFilterLookup[str] | None = strawberry_django.filter_field()
 
@@ -220,7 +231,7 @@ class NetBoxBGPRoutingPolicyRuleFilter(NetBoxModelFilter):
 
 
 @strawberry_django.filter_type(PrefixList, lookups=True)
-class NetBoxBGPPrefixListFilter(NetBoxModelFilter):
+class NetBoxBGPPrefixListFilter(ScopeFilterMixin, NetBoxModelFilter):
     name: StrFilterLookup[str] | None = strawberry_django.filter_field()
     description: StrFilterLookup[str] | None = strawberry_django.filter_field()
     family: (
@@ -250,7 +261,7 @@ class NetBoxBGPPrefixListRuleFilter(NetBoxModelFilter):
 
 
 @strawberry_django.filter_type(CommunityList, lookups=True)
-class NetBoxBGPCommunityListFilter(NetBoxModelFilter):
+class NetBoxBGPCommunityListFilter(ScopeFilterMixin, NetBoxModelFilter):
     name: StrFilterLookup[str] | None = strawberry_django.filter_field()
     description: StrFilterLookup[str] | None = strawberry_django.filter_field()
 
@@ -274,7 +285,7 @@ class NetBoxBGPCommunityListRuleFilter(NetBoxModelFilter):
 
 
 @strawberry_django.filter_type(Redistributing, lookups=True)
-class NetBoxBGPRedistributingFilter(TenancyFilterMixin, NetBoxModelFilter):
+class NetBoxBGPRedistributingFilter(ScopeFilterMixin, TenancyFilterMixin, NetBoxModelFilter):
     name: StrFilterLookup[str] | None = strawberry_django.filter_field()
     description: StrFilterLookup[str] | None = strawberry_django.filter_field()
     device: (

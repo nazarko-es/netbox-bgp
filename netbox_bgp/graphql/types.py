@@ -1,7 +1,7 @@
 from typing import Annotated, List, TYPE_CHECKING, Optional, Union
 import strawberry
 import strawberry_django
-from netbox.graphql.types import NetBoxObjectType
+from netbox.graphql.types import ContentTypeType, NetBoxObjectType
 from netbox.graphql.scalars import BigInt
 
 from netbox_bgp.models import (
@@ -36,6 +36,7 @@ from .filters import (
 
 @strawberry_django.type(ASPathList, fields="__all__", filters=NetBoxBGPASPathListFilter)
 class ASPathListType(NetBoxObjectType):
+    scope_type: ContentTypeType | None
     name: str
     description: str
     aspathlistrules: List[
@@ -48,10 +49,11 @@ class ASPathListType(NetBoxObjectType):
         Annotated["ClusterGroupType", strawberry.lazy('virtualization.graphql.types')],
         Annotated["LocationType", strawberry.lazy('dcim.graphql.types')],
         Annotated["RackType", strawberry.lazy('dcim.graphql.types')],
+        Annotated["RackGroupType", strawberry.lazy('dcim.graphql.types')],
         Annotated["RegionType", strawberry.lazy('dcim.graphql.types')],
         Annotated["SiteType", strawberry.lazy('dcim.graphql.types')],
         Annotated["SiteGroupType", strawberry.lazy('dcim.graphql.types')],
-    ], strawberry.union("CommunityScopeType")] | None:
+    ], strawberry.union("ASPathListScopeType")] | None:
         return self.scope
 
 
@@ -68,22 +70,11 @@ class ASPathListRuleType(NetBoxObjectType):
 
 @strawberry_django.type(Community, fields="__all__", filters=NetBoxBGPCommunityFilter)
 class CommunityType(NetBoxObjectType):
+    site: Annotated["SiteType", strawberry.lazy("dcim.graphql.types")] | None
     tenant: Annotated["TenantType", strawberry.lazy("tenancy.graphql.types")] | None
     status: str
     role: Annotated["RoleType", strawberry.lazy("ipam.graphql.types")] | None
     description: str
-
-    @strawberry_django.field
-    def scope(self) -> Annotated[Union[
-        Annotated["ClusterType", strawberry.lazy('virtualization.graphql.types')],
-        Annotated["ClusterGroupType", strawberry.lazy('virtualization.graphql.types')],
-        Annotated["LocationType", strawberry.lazy('dcim.graphql.types')],
-        Annotated["RackType", strawberry.lazy('dcim.graphql.types')],
-        Annotated["RegionType", strawberry.lazy('dcim.graphql.types')],
-        Annotated["SiteType", strawberry.lazy('dcim.graphql.types')],
-        Annotated["SiteGroupType", strawberry.lazy('dcim.graphql.types')],
-    ], strawberry.union("CommunityScopeType")] | None:
-        return self.scope
 
 
 @strawberry_django.type(BGPSession, fields="__all__", filters=NetBoxBGPSessionFilter)
@@ -116,6 +107,7 @@ class BGPSessionType(NetBoxObjectType):
 
 @strawberry_django.type(BGPPeerGroup, fields="__all__", filters=NetBoxBGPBGPPeerGroupFilter)
 class BGPPeerGroupType(NetBoxObjectType):
+    scope_type: ContentTypeType | None
     name: str
     description: str
     local_as: Annotated["ASNType", strawberry.lazy("ipam.graphql.types")] | None
@@ -135,6 +127,7 @@ class BGPPeerGroupType(NetBoxObjectType):
         Annotated["ClusterGroupType", strawberry.lazy('virtualization.graphql.types')],
         Annotated["LocationType", strawberry.lazy('dcim.graphql.types')],
         Annotated["RackType", strawberry.lazy('dcim.graphql.types')],
+        Annotated["RackGroupType", strawberry.lazy('dcim.graphql.types')],
         Annotated["RegionType", strawberry.lazy('dcim.graphql.types')],
         Annotated["SiteType", strawberry.lazy('dcim.graphql.types')],
         Annotated["SiteGroupType", strawberry.lazy('dcim.graphql.types')],
@@ -144,6 +137,7 @@ class BGPPeerGroupType(NetBoxObjectType):
 
 @strawberry_django.type(RoutingPolicy, fields="__all__", filters=NetBoxBGPRoutingPolicyFilter)
 class RoutingPolicyType(NetBoxObjectType):
+    scope_type: ContentTypeType | None
     name: str
     description: str
     weight: int | None
@@ -157,6 +151,7 @@ class RoutingPolicyType(NetBoxObjectType):
         Annotated["ClusterGroupType", strawberry.lazy('virtualization.graphql.types')],
         Annotated["LocationType", strawberry.lazy('dcim.graphql.types')],
         Annotated["RackType", strawberry.lazy('dcim.graphql.types')],
+        Annotated["RackGroupType", strawberry.lazy('dcim.graphql.types')],
         Annotated["RegionType", strawberry.lazy('dcim.graphql.types')],
         Annotated["SiteType", strawberry.lazy('dcim.graphql.types')],
         Annotated["SiteGroupType", strawberry.lazy('dcim.graphql.types')],
@@ -194,6 +189,7 @@ class RoutingPolicyRuleType(NetBoxObjectType):
 
 @strawberry_django.type(PrefixList, fields="__all__", filters=NetBoxBGPPrefixListFilter)
 class PrefixListType(NetBoxObjectType):
+    scope_type: ContentTypeType | None
     name: str
     description: str
     family: str
@@ -207,6 +203,7 @@ class PrefixListType(NetBoxObjectType):
         Annotated["ClusterGroupType", strawberry.lazy('virtualization.graphql.types')],
         Annotated["LocationType", strawberry.lazy('dcim.graphql.types')],
         Annotated["RackType", strawberry.lazy('dcim.graphql.types')],
+        Annotated["RackGroupType", strawberry.lazy('dcim.graphql.types')],
         Annotated["RegionType", strawberry.lazy('dcim.graphql.types')],
         Annotated["SiteType", strawberry.lazy('dcim.graphql.types')],
         Annotated["SiteGroupType", strawberry.lazy('dcim.graphql.types')],
@@ -230,6 +227,7 @@ class PrefixListRuleType(NetBoxObjectType):
 
 @strawberry_django.type(CommunityList, fields="__all__", filters=NetBoxBGPCommunityListFilter)
 class CommunityListType(NetBoxObjectType):
+    scope_type: ContentTypeType | None
     name: str
     description: str
     commlistrules: List[
@@ -242,6 +240,7 @@ class CommunityListType(NetBoxObjectType):
         Annotated["ClusterGroupType", strawberry.lazy('virtualization.graphql.types')],
         Annotated["LocationType", strawberry.lazy('dcim.graphql.types')],
         Annotated["RackType", strawberry.lazy('dcim.graphql.types')],
+        Annotated["RackGroupType", strawberry.lazy('dcim.graphql.types')],
         Annotated["RegionType", strawberry.lazy('dcim.graphql.types')],
         Annotated["SiteType", strawberry.lazy('dcim.graphql.types')],
         Annotated["SiteGroupType", strawberry.lazy('dcim.graphql.types')],
@@ -266,14 +265,16 @@ class CommunityListRuleType(NetBoxObjectType):
 
 @strawberry_django.type(Redistributing, fields="__all__", filters=NetBoxBGPRedistributingFilter)
 class RedistributingType(NetBoxObjectType):
+    scope_type: ContentTypeType | None
     name: str
     tenant: Annotated["TenantType", strawberry.lazy("tenancy.graphql.types")] | None
     device: Annotated["DeviceType", strawberry.lazy("dcim.graphql.types")] | None
     virtualmachine: Annotated["VirtualMachineType", strawberry.lazy("virtualization.graphql.types")] | None
     description: str
+    vrf: Annotated["VRFType", strawberry.lazy("ipam.graphql.types")] | None
     redistribute_source: str
     redistribute_policy: (
-        Annotated["RoutingPolicyType", strawberry.lazy("netbox_bgp.graphql.types")]
+        Annotated["RoutingPolicyType", strawberry.lazy("netbox_bgp.graphql.types")] | None
     )
 
     @strawberry_django.field
@@ -282,6 +283,7 @@ class RedistributingType(NetBoxObjectType):
         Annotated["ClusterGroupType", strawberry.lazy('virtualization.graphql.types')],
         Annotated["LocationType", strawberry.lazy('dcim.graphql.types')],
         Annotated["RackType", strawberry.lazy('dcim.graphql.types')],
+        Annotated["RackGroupType", strawberry.lazy('dcim.graphql.types')],
         Annotated["RegionType", strawberry.lazy('dcim.graphql.types')],
         Annotated["SiteType", strawberry.lazy('dcim.graphql.types')],
         Annotated["SiteGroupType", strawberry.lazy('dcim.graphql.types')],

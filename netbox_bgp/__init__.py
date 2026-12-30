@@ -19,5 +19,9 @@ class BGPConfig(PluginConfig):
         'remote_address_strict': False,
     }
 
+    def ready(self):
+        super().ready()
+        from . import signals  # noqa: F401
+
 
 config = BGPConfig # noqa

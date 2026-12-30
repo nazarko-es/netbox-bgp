@@ -270,16 +270,12 @@ class RoutingPolicyView(generic.ObjectView):
         sess_table = tables.BGPSessionTable(sess)
         rules = instance.rules.all().restrict(request.user, 'view')
         rules_table = tables.RoutingPolicyRuleTable(rules)
-        redistiributing = Redistributing.objects.filter(
-            Q(redistribute_policy=instance)
-        )
-        redistiributing = redistiributing.distinct()
-        redistiributing_table = tables.RedistributingTable(redistiributing)
+        redistributing = instance.redistributing.all().restrict(request.user, 'view')
 
         return {
             'rules_table': rules_table,
             'related_session_table': sess_table,
-            'related_redistributing_table': redistiributing_table,
+            'related_redistributing_table': tables.RedistributingTable(redistributing),
         }
 
 @register_model_view(RoutingPolicy, "delete")

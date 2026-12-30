@@ -1,3 +1,4 @@
+from django.db.models import Prefetch
 from netbox.api.viewsets import NetBoxModelViewSet
 from rest_framework.routers import APIRootView
 
@@ -35,6 +36,12 @@ class RoutingPolicyViewSet(NetBoxModelViewSet):
     queryset = RoutingPolicy.objects.all()
     serializer_class = RoutingPolicySerializer
     filterset_class = RoutingPolicyFilterSet
+
+    def initial(self, request, *args, **kwargs):
+        super().initial(request, *args, **kwargs)
+        self.queryset = self.queryset.prefetch_related(
+            Prefetch('redistributing', queryset=Redistributing.objects.restrict(request.user, 'view'))
+        )
 
 
 class RoutingPolicyRuleViewSet(NetBoxModelViewSet):

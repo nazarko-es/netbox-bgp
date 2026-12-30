@@ -1,22 +1,19 @@
 from django.contrib.contenttypes.models import ContentType
-from drf_spectacular.utils import extend_schema_field
 from ipam.constants import VLANGROUP_SCOPE_TYPES
 from rest_framework.serializers import (
     CharField,
-    JSONField,
     HyperlinkedIdentityField,
     IntegerField,
-    SerializerMethodField,
     ValidationError
 )
 from rest_framework.relations import PrimaryKeyRelatedField
 from netbox.api.fields import ChoiceField, ContentTypeField, SerializedPKRelatedField
+from netbox.api.gfk_fields import GFKSerializerField
 from netbox.api.serializers import NetBoxModelSerializer
 from ipam.api.serializers import IPAddressSerializer, ASNSerializer, PrefixSerializer, VRFSerializer
 from tenancy.api.serializers import TenantSerializer
 from dcim.api.serializers import SiteSerializer, DeviceSerializer
 from ipam.api.field_serializers import IPNetworkField
-from utilities.api import get_serializer_for_model
 from virtualization.api.serializers import VirtualMachineSerializer
 
 from netbox_bgp.models import (
@@ -49,7 +46,7 @@ class ASPathListSerializer(NetBoxModelSerializer):
         default=None
     )
     scope_id = IntegerField(allow_null=True, required=False, default=None)
-    scope = SerializerMethodField(read_only=True)
+    scope = GFKSerializerField(read_only=True)
 
     class Meta:
         model = ASPathList
@@ -69,14 +66,6 @@ class ASPathListSerializer(NetBoxModelSerializer):
             "last_updated",
         ]
         brief_fields = ("id", "url", "display", "name", "description")
-
-    @extend_schema_field(JSONField(allow_null=True))
-    def get_scope(self, obj):
-        if obj.scope_id is None:
-            return None
-        serializer = get_serializer_for_model(obj.scope)
-        context = {"request": self.context["request"]}
-        return serializer(obj.scope, nested=True, context=context).data
 
 
 class ASPathListRuleSerializer(NetBoxModelSerializer):
@@ -113,7 +102,7 @@ class RoutingPolicySerializer(NetBoxModelSerializer):
         default=None
     )
     scope_id = IntegerField(allow_null=True, required=False, default=None)
-    scope = SerializerMethodField(read_only=True)
+    scope = GFKSerializerField(read_only=True)
 
     redistributing = PrimaryKeyRelatedField(
         many=True,
@@ -141,14 +130,6 @@ class RoutingPolicySerializer(NetBoxModelSerializer):
         )
         brief_fields = ("id", "url", "display", "name", "description")
 
-    @extend_schema_field(JSONField(allow_null=True))
-    def get_scope(self, obj):
-        if obj.scope_id is None:
-            return None
-        serializer = get_serializer_for_model(obj.scope)
-        context = {"request": self.context["request"]}
-        return serializer(obj.scope, nested=True, context=context).data
-
 
 class PrefixListSerializer(NetBoxModelSerializer):
     url = HyperlinkedIdentityField(view_name="plugins-api:netbox_bgp-api:prefixlist-detail")
@@ -162,7 +143,7 @@ class PrefixListSerializer(NetBoxModelSerializer):
         default=None
     )
     scope_id = IntegerField(allow_null=True, required=False, default=None)
-    scope = SerializerMethodField(read_only=True)
+    scope = GFKSerializerField(read_only=True)
 
     class Meta:
         model = PrefixList
@@ -184,14 +165,6 @@ class PrefixListSerializer(NetBoxModelSerializer):
         )
         brief_fields = ("id", "url", "display", "name", "description")
 
-    @extend_schema_field(JSONField(allow_null=True))
-    def get_scope(self, obj):
-        if obj.scope_id is None:
-            return None
-        serializer = get_serializer_for_model(obj.scope)
-        context = {"request": self.context["request"]}
-        return serializer(obj.scope, nested=True, context=context).data
-
 
 class BGPPeerGroupSerializer(NetBoxModelSerializer):
     url = HyperlinkedIdentityField(view_name="plugins-api:netbox_bgp-api:bgppeergroup-detail")
@@ -209,7 +182,7 @@ class BGPPeerGroupSerializer(NetBoxModelSerializer):
         default=None
     )
     scope_id = IntegerField(allow_null=True, required=False, default=None)
-    scope = SerializerMethodField(read_only=True)
+    scope = GFKSerializerField(read_only=True)
     import_policies = SerializedPKRelatedField(
         queryset=RoutingPolicy.objects.all(),
         serializer=RoutingPolicySerializer,
@@ -252,14 +225,6 @@ class BGPPeerGroupSerializer(NetBoxModelSerializer):
             "last_updated",
         )
         brief_fields = ("id", "url", "display", "name", "description")
-
-    @extend_schema_field(JSONField(allow_null=True))
-    def get_scope(self, obj):
-        if obj.scope_id is None:
-            return None
-        serializer = get_serializer_for_model(obj.scope)
-        context = {"request": self.context["request"]}
-        return serializer(obj.scope, nested=True, context=context).data
 
 
 class BGPSessionSerializer(NetBoxModelSerializer):
@@ -367,7 +332,7 @@ class CommunityListSerializer(NetBoxModelSerializer):
         default=None
     )
     scope_id = IntegerField(allow_null=True, required=False, default=None)
-    scope = SerializerMethodField(read_only=True)
+    scope = GFKSerializerField(read_only=True)
 
     class Meta:
         model = CommunityList
@@ -387,14 +352,6 @@ class CommunityListSerializer(NetBoxModelSerializer):
             "last_updated",
         )
         brief_fields = ("id", "url", "display", "name", "description")
-
-    @extend_schema_field(JSONField(allow_null=True))
-    def get_scope(self, obj):
-        if obj.scope_id is None:
-            return None
-        serializer = get_serializer_for_model(obj.scope)
-        context = {"request": self.context["request"]}
-        return serializer(obj.scope, nested=True, context=context).data
 
 
 class CommunityListRuleSerializer(NetBoxModelSerializer):
@@ -529,7 +486,7 @@ class RedistributingSerializer(NetBoxModelSerializer):
         default=None
     )
     scope_id = IntegerField(allow_null=True, required=False, default=None)
-    scope = SerializerMethodField(read_only=True)
+    scope = GFKSerializerField(read_only=True)
     vrf = VRFSerializer(nested=True, required=False, allow_null=True)
     tenant = TenantSerializer(nested=True, required=False, allow_null=True)
     device = DeviceSerializer(nested=True, required=False, allow_null=True)
@@ -561,11 +518,3 @@ class RedistributingSerializer(NetBoxModelSerializer):
             "comments",
         )
         brief_fields = ("id", "url", "name", "display", "device", "virtualmachine", "redistribute_source", "redistribute_policy")
-
-    @extend_schema_field(JSONField(allow_null=True))
-    def get_scope(self, obj):
-        if obj.scope_id is None:
-            return None
-        serializer = get_serializer_for_model(obj.scope)
-        context = {"request": self.context["request"]}
-        return serializer(obj.scope, nested=True, context=context).data

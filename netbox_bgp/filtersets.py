@@ -17,31 +17,32 @@ from ipam.models import IPAddress, Prefix, ASN, VRF
 
 from dcim.models import Device, Site
 from virtualization.models import VirtualMachine
-from utilities.filters import ContentTypeFilter
+from utilities.filters import MultiValueContentTypeFilter, MultiValueNumberFilter
 
 
 @register_filterset
 class ASPathListFilterSet(NetBoxModelFilterSet):
-    scope_type = ContentTypeFilter()
-    region = django_filters.NumberFilter(
+    scope_type = MultiValueContentTypeFilter()
+    region = MultiValueNumberFilter(
         method='filter_scope'
     )
-    site_group = django_filters.NumberFilter(
+    site_group = MultiValueNumberFilter(
         method='filter_scope'
     )
-    site = django_filters.NumberFilter(
+    site = MultiValueNumberFilter(
         method='filter_scope'
     )
-    location = django_filters.NumberFilter(
+    site_id = MultiValueNumberFilter(field_name='site', method='filter_scope')
+    location = MultiValueNumberFilter(
         method='filter_scope'
     )
-    rack = django_filters.NumberFilter(
+    rack = MultiValueNumberFilter(
         method='filter_scope'
     )
-    cluster_group = django_filters.NumberFilter(
+    cluster_group = MultiValueNumberFilter(
         method='filter_scope'
     )
-    cluster = django_filters.NumberFilter(
+    cluster = MultiValueNumberFilter(
         method='filter_scope'
     )
 
@@ -53,7 +54,7 @@ class ASPathListFilterSet(NetBoxModelFilterSet):
         model_name = name.replace('_', '')
         return queryset.filter(
             scope_type=ContentType.objects.get(model=model_name),
-            scope_id=value
+            scope_id__in=value
         )
 
     def search(self, queryset, name, value):
@@ -103,26 +104,27 @@ class CommunityFilterSet(NetBoxModelFilterSet, TenancyFilterSet):
 
 @register_filterset
 class CommunityListFilterSet(NetBoxModelFilterSet):
-    scope_type = ContentTypeFilter()
-    region = django_filters.NumberFilter(
+    scope_type = MultiValueContentTypeFilter()
+    region = MultiValueNumberFilter(
         method='filter_scope'
     )
-    site_group = django_filters.NumberFilter(
+    site_group = MultiValueNumberFilter(
         method='filter_scope'
     )
-    site = django_filters.NumberFilter(
+    site = MultiValueNumberFilter(
         method='filter_scope'
     )
-    location = django_filters.NumberFilter(
+    site_id = MultiValueNumberFilter(field_name='site', method='filter_scope')
+    location = MultiValueNumberFilter(
         method='filter_scope'
     )
-    rack = django_filters.NumberFilter(
+    rack = MultiValueNumberFilter(
         method='filter_scope'
     )
-    cluster_group = django_filters.NumberFilter(
+    cluster_group = MultiValueNumberFilter(
         method='filter_scope'
     )
-    cluster = django_filters.NumberFilter(
+    cluster = MultiValueNumberFilter(
         method='filter_scope'
     )
 
@@ -134,7 +136,7 @@ class CommunityListFilterSet(NetBoxModelFilterSet):
         model_name = name.replace('_', '')
         return queryset.filter(
             scope_type=ContentType.objects.get(model=model_name),
-            scope_id=value
+            scope_id__in=value
         )
 
     def search(self, queryset, name, value):
@@ -341,26 +343,27 @@ class BGPSessionFilterSet(NetBoxModelFilterSet, TenancyFilterSet):
 
 @register_filterset
 class RoutingPolicyFilterSet(NetBoxModelFilterSet):
-    scope_type = ContentTypeFilter()
-    region = django_filters.NumberFilter(
+    scope_type = MultiValueContentTypeFilter()
+    region = MultiValueNumberFilter(
         method='filter_scope'
     )
-    site_group = django_filters.NumberFilter(
+    site_group = MultiValueNumberFilter(
         method='filter_scope'
     )
-    site = django_filters.NumberFilter(
+    site = MultiValueNumberFilter(
         method='filter_scope'
     )
-    location = django_filters.NumberFilter(
+    site_id = MultiValueNumberFilter(field_name='site', method='filter_scope')
+    location = MultiValueNumberFilter(
         method='filter_scope'
     )
-    rack = django_filters.NumberFilter(
+    rack = MultiValueNumberFilter(
         method='filter_scope'
     )
-    cluster_group = django_filters.NumberFilter(
+    cluster_group = MultiValueNumberFilter(
         method='filter_scope'
     )
-    cluster = django_filters.NumberFilter(
+    cluster = MultiValueNumberFilter(
         method='filter_scope'
     )
 
@@ -372,7 +375,7 @@ class RoutingPolicyFilterSet(NetBoxModelFilterSet):
         model_name = name.replace('_', '')
         return queryset.filter(
             scope_type=ContentType.objects.get(model=model_name),
-            scope_id=value
+            scope_id__in=value
         )
 
     def search(self, queryset, name, value):
@@ -407,26 +410,27 @@ class RoutingPolicyRuleFilterSet(NetBoxModelFilterSet):
 
 @register_filterset
 class BGPPeerGroupFilterSet(NetBoxModelFilterSet):
-    scope_type = ContentTypeFilter()
-    region = django_filters.NumberFilter(
+    scope_type = MultiValueContentTypeFilter()
+    region = MultiValueNumberFilter(
         method='filter_scope'
     )
-    site_group = django_filters.NumberFilter(
+    site_group = MultiValueNumberFilter(
         method='filter_scope'
     )
-    site = django_filters.NumberFilter(
+    site = MultiValueNumberFilter(
         method='filter_scope'
     )
-    location = django_filters.NumberFilter(
+    site_id = MultiValueNumberFilter(field_name='site', method='filter_scope')
+    location = MultiValueNumberFilter(
         method='filter_scope'
     )
-    rack = django_filters.NumberFilter(
+    rack = MultiValueNumberFilter(
         method='filter_scope'
     )
-    cluster_group = django_filters.NumberFilter(
+    cluster_group = MultiValueNumberFilter(
         method='filter_scope'
     )
-    cluster = django_filters.NumberFilter(
+    cluster = MultiValueNumberFilter(
         method='filter_scope'
     )
 
@@ -443,7 +447,7 @@ class BGPPeerGroupFilterSet(NetBoxModelFilterSet):
         model_name = name.replace('_', '')
         return queryset.filter(
             scope_type=ContentType.objects.get(model=model_name),
-            scope_id=value
+            scope_id__in=value
         )
 
     def search(self, queryset, name, value):
@@ -458,26 +462,27 @@ class BGPPeerGroupFilterSet(NetBoxModelFilterSet):
 
 @register_filterset
 class PrefixListFilterSet(NetBoxModelFilterSet):
-    scope_type = ContentTypeFilter()
-    region = django_filters.NumberFilter(
+    scope_type = MultiValueContentTypeFilter()
+    region = MultiValueNumberFilter(
         method='filter_scope'
     )
-    site_group = django_filters.NumberFilter(
+    site_group = MultiValueNumberFilter(
         method='filter_scope'
     )
-    site = django_filters.NumberFilter(
+    site = MultiValueNumberFilter(
         method='filter_scope'
     )
-    location = django_filters.NumberFilter(
+    site_id = MultiValueNumberFilter(field_name='site', method='filter_scope')
+    location = MultiValueNumberFilter(
         method='filter_scope'
     )
-    rack = django_filters.NumberFilter(
+    rack = MultiValueNumberFilter(
         method='filter_scope'
     )
-    cluster_group = django_filters.NumberFilter(
+    cluster_group = MultiValueNumberFilter(
         method='filter_scope'
     )
-    cluster = django_filters.NumberFilter(
+    cluster = MultiValueNumberFilter(
         method='filter_scope'
     )
 
@@ -489,7 +494,7 @@ class PrefixListFilterSet(NetBoxModelFilterSet):
         model_name = name.replace('_', '')
         return queryset.filter(
             scope_type=ContentType.objects.get(model=model_name),
-            scope_id=value
+            scope_id__in=value
         )
 
     def search(self, queryset, name, value):
@@ -527,29 +532,30 @@ class PrefixListRuleFilterSet(NetBoxModelFilterSet):
 
 @register_filterset
 class RedistributingFilterSet(NetBoxModelFilterSet, TenancyFilterSet):
-    scope_type = ContentTypeFilter()
-    region = django_filters.NumberFilter(
+    scope_type = MultiValueContentTypeFilter()
+    region = MultiValueNumberFilter(
         method='filter_scope'
     )
-    site_group = django_filters.NumberFilter(
+    site_group = MultiValueNumberFilter(
         method='filter_scope'
     )
-    site = django_filters.NumberFilter(
+    site = MultiValueNumberFilter(
         method='filter_scope'
     )
-    location = django_filters.NumberFilter(
+    site_id = MultiValueNumberFilter(field_name='site', method='filter_scope')
+    location = MultiValueNumberFilter(
         method='filter_scope'
     )
-    rack = django_filters.NumberFilter(
+    rack = MultiValueNumberFilter(
         method='filter_scope'
     )
-    cluster_group = django_filters.NumberFilter(
+    cluster_group = MultiValueNumberFilter(
         method='filter_scope'
     )
-    cluster = django_filters.NumberFilter(
+    cluster = MultiValueNumberFilter(
         method='filter_scope'
     )
-    redistribute_source = django_filters.ChoiceFilter(
+    redistribute_source = django_filters.MultipleChoiceFilter(
         choices=RedistributeSourceChoices,
     )
     redistribute_policy = django_filters.ModelChoiceFilter(
@@ -600,7 +606,7 @@ class RedistributingFilterSet(NetBoxModelFilterSet, TenancyFilterSet):
         model_name = name.replace('_', '')
         return queryset.filter(
             scope_type=ContentType.objects.get(model=model_name),
-            scope_id=value
+            scope_id__in=value
         )
 
     def search(self, queryset, name, value):

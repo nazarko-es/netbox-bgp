@@ -608,8 +608,10 @@ class BGPSessionForm(NetBoxModelForm):
             "virtualmachine",
             "local_as",
             "remote_as",
+            "remote_as_macro",
             "local_address",
             "remote_address",
+            "remote_prefix",
             "description",
             "status",
             "peer_group",
@@ -617,8 +619,10 @@ class BGPSessionForm(NetBoxModelForm):
             "tags",
             "import_policies",
             "export_policies",
+            "max_prefixes",
             "prefix_list_in",
             "prefix_list_out",
+            "extra_attributes",
             "comments",
         ]
 
@@ -1193,6 +1197,7 @@ class BGPPeerGroupForm(NetBoxModelForm):
 
     fieldsets = (
         FieldSet("name", "description", "import_policies", "export_policies", "tags"),
+        FieldSet("local_as", "remote_as", "prefix_list_in", "prefix_list_out", "extra_attributes"),
         FieldSet("scope_type", "scope", name=_("Scope")),
     )
 
@@ -1301,7 +1306,8 @@ class BGPPeerGroupImportForm(NetBoxModelImportForm):
             "export_policies",
             "prefix_list_in",
             "prefix_list_out",
-            "scope_id"
+            "scope_type",
+            "scope_id",
             "tags",
         )
         labels = {
@@ -1358,6 +1364,7 @@ class BGPPeerGroupBulkEditForm(NetBoxModelBulkEditForm):
     model = BGPPeerGroup
     fieldsets = (
         FieldSet("description", "import_policies", "export_policies", "tag"),
+        FieldSet("local_as", "remote_as", "prefix_list_in", "prefix_list_out"),
         FieldSet("scope_type", "scope",  name=_("Scope")),
     )
     nullable_fields = [
@@ -1773,10 +1780,10 @@ class RedistributingForm(NetBoxModelForm):
     )
     vrf = DynamicModelChoiceField(label="VRF", queryset=VRF.objects.all(), required=False)
     device = DynamicModelChoiceField(
-        queryset=Device.objects.all(), required=False, query_params={"site_id": "$site"}
+        queryset=Device.objects.all(), required=False,
     )
     virtualmachine = DynamicModelChoiceField(
-        queryset=VirtualMachine.objects.all(), required=False, query_params={"site_id": "$site"}
+        queryset=VirtualMachine.objects.all(), required=False,
     )
     redistribute_source = forms.ChoiceField(
         required=True,
@@ -1784,8 +1791,7 @@ class RedistributingForm(NetBoxModelForm):
     )
     redistribute_policy = DynamicModelChoiceField(
         queryset=RoutingPolicy.objects.all(),
-        required=True,
-        query_params={"site_id": "$site"},
+        required=False,
         widget=APISelect(api_url="/api/plugins/bgp/routing-policy/"),
     )
     tenant = DynamicModelChoiceField(queryset=Tenant.objects.all(), required=False)
@@ -1811,6 +1817,7 @@ class RedistributingForm(NetBoxModelForm):
         "tenant",
         "scope",
         "vrf",
+        "redistribute_policy",
     ]
 
     class Meta:
@@ -1848,6 +1855,9 @@ class RedistributingForm(NetBoxModelForm):
                 self.fields["scope"].widget.attrs["selector"] = model._meta.label_lower
                 self.fields["scope"].disabled = False
                 self.fields["scope"].label = _(bettertitle(model._meta.verbose_name))
+                if model is Site:
+                    for field in ("device", "virtualmachine", "redistribute_policy"):
+                        self.fields[field].widget.add_query_param("site_id", "$scope")
             except ObjectDoesNotExist:
                 self.fields["scope"].queryset = Site.objects.none()
                 self.fields["scope"].disabled = True
@@ -2026,7 +2036,7 @@ class RedistributingBulkEditForm(NetBoxModelBulkEditForm):
     redistribute_source = forms.ChoiceField(
         label=_('Redistribute source'),
         choices=add_blank_choice(RedistributeSourceChoices),
-        required=True
+        required=False
     )
     redistribute_policy = DynamicModelChoiceField(
         queryset=RoutingPolicy.objects.all(),
@@ -2051,6 +2061,7 @@ class RedistributingBulkEditForm(NetBoxModelBulkEditForm):
         "description",
         "scope",
         "vrf",
+        "redistribute_policy",
     ]
 
     def __init__(self, *args, **kwargs):
