@@ -144,6 +144,13 @@ class CommunityListFilterSet(NetBoxModelFilterSet):
         )
         return queryset.filter(qs_filter)
 
+    def filter_scope(self, queryset, name, value):
+        model_name = name.replace('_', '')
+        return queryset.filter(
+            scope_type=ContentType.objects.get(model=model_name),
+            scope_id=value
+        )
+
 
 class CommunityListRuleFilterSet(NetBoxModelFilterSet):
 
